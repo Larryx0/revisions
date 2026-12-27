@@ -1,0 +1,1127 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Suivi des révisions</title>
+<style>
+  :root {
+    --beige: #f3ebdc;
+    --cream: #fffaf0;
+    --cream-dark: #f1e6d2;
+    --ink: #3b2d20;
+    --muted: #7a6b58;
+    --line: #d9cdb8;
+    --shadow: #c4b49a;
+    --green: #2e5d3f;
+    --red: #9e2b2b;
+    --gold: #c79a3b;
+    --ribbon: repeating-linear-gradient(90deg,
+      #9e2b2b 0 16px, #fffaf0 16px 20px,
+      #2e5d3f 20px 36px, #fffaf0 36px 40px,
+      #c79a3b 40px 56px, #fffaf0 56px 60px);
+  }
+  * { box-sizing: border-box; border-radius: 0; }
+  html, body { margin: 0; padding: 0; background: var(--beige); color: var(--ink); }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+    font-size: 16px;
+    line-height: 1.35;
+    max-width: 480px;
+    margin: 0 auto;
+    padding: 0 16px 40px 12px;
+  }
+  h1 { font-size: 20px; margin: 0; line-height: 1.2; }
+  h2 { font-size: 17px; margin: 0 0 10px; }
+  p { margin: 0; }
+
+  .ribbon {
+    height: 8px;
+    background: var(--ribbon);
+    box-shadow: inset 0 -2px 0 rgba(59, 45, 32, 0.25);
+  }
+  .global {
+    position: sticky;
+    top: 0;
+    z-index: 10;
+    background: var(--cream);
+    border: 2px solid var(--ink);
+    border-top: 0;
+    box-shadow: 0 4px 0 var(--shadow);
+    padding: 8px 12px 10px;
+  }
+  .title-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
+  .star { color: var(--gold); font-size: 17px; }
+  .star.red { color: var(--red); }
+  .tree { width: 32px; flex: none; text-align: center; }
+  .tree::before { content: "✦"; display: block; color: var(--gold); font-size: 11px; line-height: 1; }
+  .tree span {
+    display: block;
+    margin: 0 auto;
+    border-left: transparent solid;
+    border-right: transparent solid;
+    border-bottom: var(--green) solid;
+  }
+  .tree span:nth-child(1) { border-width: 0 8px 9px 8px; }
+  .tree span:nth-child(2) { border-width: 0 11px 11px 11px; }
+  .tree span:nth-child(3) { border-width: 0 14px 13px 14px; }
+  .tree b { display: block; width: 6px; height: 5px; margin: 0 auto; background: #6b4a2b; }
+  .global-line { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; font-size: 15px; margin-bottom: 6px; }
+  .global-pct { font-size: 22px; font-weight: 700; color: var(--green); }
+
+  .bar {
+    width: 100%;
+    height: 12px;
+    border: 2px solid var(--ink);
+    background: var(--cream);
+    box-shadow: inset 2px 2px 0 #e6d9c2;
+  }
+  .bar-fill { height: 100%; width: 0%; background: var(--green); box-shadow: inset 0 3px 0 rgba(255, 255, 255, 0.25); }
+  .bar-lg { height: 16px; }
+
+  .setup {
+    border: 2px solid var(--ink);
+    background: var(--cream);
+    box-shadow: 4px 4px 0 var(--shadow);
+    padding: 14px;
+    margin-top: 14px;
+  }
+  .setup label { display: block; font-size: 14px; font-weight: 700; margin: 12px 0 6px; }
+  .setup label:first-of-type { margin-top: 0; }
+  .setup input {
+    width: 100%;
+    min-height: 44px;
+    padding: 8px;
+    font: inherit;
+    font-size: 16px;
+    color: var(--ink);
+    background: #fff;
+    border: 2px solid var(--ink);
+    box-shadow: inset 2px 2px 0 #e8dcc6;
+  }
+  .setup .btn { margin-top: 14px; }
+  .setup .note { font-size: 13px; color: var(--muted); margin-top: 12px; }
+
+  .actions { padding: 14px 0 0; }
+  .actions button, .confirm-actions button, .setup button {
+    display: block;
+    width: 100%;
+    min-height: 48px;
+    padding: 10px 14px;
+    font: inherit;
+    font-weight: 700;
+    text-align: left;
+    color: var(--ink);
+    background: var(--cream);
+    border: 2px solid var(--ink);
+    box-shadow: 3px 3px 0 var(--ink);
+    cursor: pointer;
+  }
+  .actions > button { margin-top: 10px; }
+  .actions > button:first-child { margin-top: 0; }
+  .actions button:active, .confirm-actions button:active, .setup button:active {
+    transform: translate(2px, 2px);
+    box-shadow: 1px 1px 0 var(--ink);
+    background: var(--cream-dark);
+  }
+  .actions .primary, .setup .primary { color: #fff; background: var(--green); }
+  .actions .primary:active, .setup .primary:active { background: #244c32; }
+  .actions .reset { font-weight: 400; color: #fff; background: var(--red); }
+  .actions .reset:active { background: #822020; }
+  :focus-visible { outline: 2px solid var(--red); outline-offset: 2px; }
+
+  .sync-line { font-size: 13px; padding: 8px 0 0; color: var(--muted); }
+  .sync-line.ok { color: var(--green); font-weight: 700; }
+  .sync-line.off { color: var(--red); font-weight: 700; }
+
+  .confirm-box {
+    border: 2px solid var(--ink);
+    background: var(--cream);
+    box-shadow: 4px 4px 0 var(--shadow);
+    padding: 12px;
+    margin-top: 12px;
+  }
+  .confirm-box p { margin-bottom: 10px; }
+  .confirm-actions { display: flex; gap: 8px; }
+  .confirm-actions button { text-align: center; font-weight: 400; }
+  .confirm-actions .confirm-yes { font-weight: 700; color: #fff; background: var(--green); }
+  .confirm-actions .confirm-yes:active { background: #244c32; }
+
+  .status { font-size: 14px; min-height: 20px; padding: 8px 0 0; color: var(--red); }
+
+  .courses { padding-top: 16px; }
+  .course {
+    border: 2px solid var(--ink);
+    background: var(--cream);
+    box-shadow: 4px 4px 0 var(--shadow);
+    margin-bottom: 16px;
+  }
+  .course-toggle {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    width: 100%;
+    min-height: 52px;
+    padding: 10px 12px;
+    font: inherit;
+    font-size: 17px;
+    font-weight: 700;
+    text-align: left;
+    color: var(--ink);
+    background: var(--cream-dark);
+    border: 0;
+    border-bottom: 1px solid var(--ink);
+    cursor: pointer;
+  }
+  .course-toggle:active { background: #e8d9be; }
+  .course-toggle[aria-expanded="true"] .sign { color: var(--green); }
+  .sign { font-size: 22px; font-weight: 400; line-height: 1; flex: none; color: var(--red); }
+
+  .course-meta { padding: 10px 12px; }
+  .progress-line { display: flex; justify-content: space-between; font-size: 14px; margin-bottom: 6px; }
+  .target-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 10px; }
+  .target-row label { font-size: 14px; }
+  .target-row input[type="date"] {
+    min-height: 44px;
+    padding: 8px;
+    font: inherit;
+    font-size: 16px;
+    color: var(--ink);
+    background: #fff;
+    border: 2px solid var(--ink);
+    box-shadow: inset 2px 2px 0 #e8dcc6;
+    flex: 1 1 150px;
+    min-width: 140px;
+  }
+  .days { font-size: 14px; flex: 1 1 100%; }
+  .days.empty, .chapter-note.empty { color: var(--muted); }
+  .days.late { font-weight: 700; color: var(--red); }
+
+  .course-body { border-top: 1px solid var(--ink); }
+  .hint { font-size: 14px; color: var(--muted); padding: 10px 12px; border-bottom: 1px solid var(--line); background: #faf4e8; }
+  .group-heading {
+    font-size: 14px; font-weight: 700; padding: 10px 12px;
+    background: var(--cream-dark); border-left: 4px solid var(--red); border-bottom: 1px solid var(--line);
+  }
+  .chapter-label {
+    display: flex; align-items: flex-start; gap: 12px; min-height: 48px;
+    padding: 10px 12px; border-bottom: 1px solid var(--line); cursor: pointer;
+  }
+  .chapter-label:last-child { border-bottom: 0; }
+  .chapter-label.done { background: #f1f5ec; }
+  .chapter-title { flex: 1 1 auto; }
+  .chapter-note { font-size: 13px; flex: none; align-self: center; text-align: right; color: var(--green); }
+  .chapter-note.empty { color: var(--muted); font-weight: 400; }
+  .chapter-label.excluded { background: #ebe4d6; color: #9b9082; cursor: default; }
+  .chapter-label.excluded .chapter-note { color: #9b9082; }
+
+  input[type="checkbox"] {
+    -webkit-appearance: none; appearance: none; flex: none;
+    width: 26px; height: 26px; margin: 0; background: #fff;
+    border: 2px solid var(--ink); box-shadow: inset 2px 2px 0 #e8dcc6;
+    display: grid; place-content: center; cursor: pointer;
+  }
+  input[type="checkbox"]:checked { background: var(--green); box-shadow: inset 2px 2px 0 rgba(0, 0, 0, 0.2); }
+  input[type="checkbox"]:checked::after { content: "✓"; color: #fff; font-size: 18px; font-weight: 700; line-height: 1; }
+  input[type="checkbox"]:disabled { border-color: #b5aa99; background: #e4dccd; box-shadow: none; cursor: default; }
+  .chapter-label.done .chapter-title, .chapter-label.done .chapter-note { font-weight: 700; }
+
+  .footer { margin-top: 20px; border: 2px solid var(--ink); background: var(--cream); box-shadow: 4px 4px 0 var(--shadow); }
+  .footer p { text-align: center; font-size: 14px; padding: 10px 8px; color: var(--muted); }
+  .footer .star { font-size: 14px; }
+  .version { text-align: center; font-size: 12px; color: var(--muted); padding-top: 8px; }
+
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+
+<div class="ribbon" aria-hidden="true"></div>
+
+<header class="global">
+  <div class="title-row">
+    <h1><span class="star" aria-hidden="true">✦</span> Suivi des révisions <span class="star red" aria-hidden="true">✦</span></h1>
+    <div class="tree" aria-hidden="true"><span></span><span></span><span></span><b></b></div>
+  </div>
+  <div class="global-line">
+    <span id="global-count">0 / 0 chapitres révisés</span>
+    <span class="global-pct" id="global-pct">0 %</span>
+  </div>
+  <div class="bar bar-lg"><div class="bar-fill" id="global-fill"></div></div>
+</header>
+
+<section class="setup" id="setup" hidden>
+  <h2>Connexion au suivi</h2>
+  <form id="setup-form">
+    <div id="cfg-remote">
+      <label for="cfg-url">URL du projet Supabase</label>
+      <input type="url" id="cfg-url" autocomplete="off" placeholder="https://xxxx.supabase.co">
+      <label for="cfg-key">Clé publique (anon)</label>
+      <input type="text" id="cfg-key" autocomplete="off" placeholder="eyJ… ou sb_publishable_…">
+    </div>
+    <label for="cfg-code">Code de groupe (commun)</label>
+    <input type="text" id="cfg-code" required autocomplete="off" placeholder="revisions-2026-…">
+    <label for="cfg-pin">Code perso (propre à ce téléphone)</label>
+    <input type="password" id="cfg-pin" required autocomplete="new-password" inputmode="text" placeholder="Au moins 4 caractères">
+    <button type="submit" class="primary btn">Se connecter</button>
+  </form>
+  <p class="note" id="setup-note">Le code de groupe doit être identique sur les téléphones qui partagent le suivi. Le code perso sert à verrouiller ce téléphone ; il n'est pas partagé.</p>
+  <p class="status" id="setup-status" role="status" aria-live="polite"></p>
+</section>
+
+<section class="setup" id="lock" hidden>
+  <h2>Code perso</h2>
+  <form id="lock-form">
+    <label for="lock-pin">Entrez votre code perso</label>
+    <input type="password" id="lock-pin" required autocomplete="current-password">
+    <button type="submit" class="primary btn">Déverrouiller</button>
+  </form>
+  <button type="button" id="btn-forget" class="btn" style="margin-top:10px;font-weight:400;">Changer de groupe ou de téléphone</button>
+  <p class="status" id="lock-status" role="status" aria-live="polite"></p>
+</section>
+
+<div id="app" hidden>
+  <section class="actions" aria-label="Gestion des données">
+    <button type="button" class="primary" id="btn-sync">Synchroniser maintenant</button>
+    <p class="sync-line" id="sync-line">En attente…</p>
+    <button type="button" id="btn-link">Copier le lien de configuration</button>
+    <button type="button" id="btn-export">Exporter (JSON)</button>
+    <button type="button" id="btn-import">Importer (JSON)</button>
+    <input type="file" id="file-import" accept=".json,application/json" hidden>
+    <button type="button" id="btn-config">Modifier la configuration</button>
+    <button type="button" class="reset" id="btn-reset">Tout réinitialiser</button>
+    <div class="confirm-box" id="confirm-box" hidden>
+      <p>Effacer toutes les cases cochées et toutes les dates objectif pour tous les appareils du groupe ?</p>
+      <div class="confirm-actions">
+        <button type="button" id="btn-cancel">Annuler</button>
+        <button type="button" class="confirm-yes" id="btn-confirm">Confirmer</button>
+      </div>
+    </div>
+    <p class="status" id="status" role="status" aria-live="polite"></p>
+  </section>
+
+  <main class="courses" id="courses"></main>
+
+  <footer class="footer">
+    <div class="ribbon" aria-hidden="true"></div>
+    <p><span class="star red" aria-hidden="true">❄</span> Joyeuses révisions de Noël <span class="star" aria-hidden="true">❄</span></p>
+  </footer>
+  <p class="version" id="version"></p>
+</div>
+
+<script>
+"use strict";
+
+const APP_VERSION = "1.1";
+const DB_NAME = "suiviRevisionsDB";
+const CONFIG_KEY = "config";
+const PIN_KEY = "pin";
+const STATE_KEY = "state";
+const UNLOCK_KEY = "sr.unlocked";
+
+// Renseignez une fois l'URL et la clé publique de votre projet Supabase :
+// l'écran de connexion ne demandera alors plus que le code de groupe et le code perso.
+const EMBEDDED_CONFIG = {
+  url: "https://xoprwqszfpbukqdseccu.supabase.co",
+  key: "sb_publishable_ZbXQNhIgCbeZ54_2MGHgFg_OcQK9Op6"
+};
+
+const COURSES = [
+  {
+    id: "endocrinologie", title: "ENDOCRINOLOGIE", chapters: [
+      "Généralités sur le diabète sucré",
+      "Complications aiguës du diabète sucré",
+      "Complications chroniques du diabète sucré",
+      "Hyperthyroïdie",
+      "Hypothyroïdie",
+      "Syndrome de Cushing",
+      "Insuffisance surrénalienne",
+      "Hyperprolactinémie (prolactinome)"
+    ]
+  },
+  {
+    id: "rhumatologie", title: "RHUMATOLOGIE", chapters: [
+      "Diagnostic des polyarthrites",
+      "Diagnostic des lombalgies",
+      "Généralités sur l'arthrose",
+      "Coxarthrose",
+      "Gonarthrose",
+      "Les lombosciatiques communes",
+      "Diagnostic des spondylodiscites",
+      "Arthrites infectieuses",
+      "La goutte",
+      "Polyarthrite rhumatoïde",
+      "Spondylarthrites",
+      "Ostéoporose commune",
+      "Diagnostic des métastases osseuses"
+    ]
+  },
+  {
+    id: "maladies-du-systeme", title: "MALADIES DU SYSTÈME", chapters: [
+      "Maladies auto-immunes",
+      "Lupus systémique",
+      "Sclérodermie systémique",
+      "Maladie de Sjögren",
+      "Sarcoïdose",
+      "Maladie de Behçet",
+      "Artérites à cellules géantes (maladie de Horton)",
+      "SAPL"
+    ]
+  },
+  {
+    id: "anatomie-pathologique", title: "ANATOMIE PATHOLOGIQUE", chapters: [
+      "Introduction à l'anatomie pathologique",
+      "Cancers de l'œsophage",
+      "Cancers de l'estomac",
+      "Cancers colorectaux",
+      "Cancers du foie",
+      "Cancers du pancréas",
+      "Tumeurs bénignes gynécologiques et mammaires",
+      "Cancers du sein",
+      "Lésions précancéreuses et cancer du col de l'utérus",
+      "Cancer du vagin et de la vulve",
+      "Cancer de la prostate",
+      "Cancer de l'endomètre",
+      "Cancer de l'ovaire",
+      "Tumeurs bénignes du rein",
+      "Cancer de la vessie",
+      "Cancer du rein",
+      "Tumeurs bénignes de la vessie et de la prostate",
+      "Pathologies inflammatoires : œsophagites",
+      "Pathologies inflammatoires : gastrites",
+      "Pathologies inflammatoires : colites"
+    ]
+  },
+  {
+    id: "neurochirurgie", title: "NEUROCHIRURGIE", chapters: [
+      { title: "Rappel", excluded: true },
+      "Syndrome de la queue de cheval",
+      "Suppurations intracrâniennes",
+      "Hémorragies méningées",
+      "Hydrocéphalie chez l'enfant",
+      "Compression médullaire lente",
+      "Traumatisme crânien",
+      "Traumatisme du rachis",
+      "Lombosciatiques par hernie discale"
+    ]
+  },
+  {
+    id: "chirurgie-pediatrique", title: "CHIRURGIE PÉDIATRIQUE", chapters: [
+      { title: "Pr GBENOU", group: true },
+      "Séquelles de poliomyélite chez l'enfant et déviations axiales du genou",
+      "Hernies diaphragmatiques congénitales",
+      "Malformations urogénitales : testicules anormalement descendus",
+      "Hernie ombilicale",
+      "Hernie inguinale de l'enfant",
+      "Lésions congénitales de l'œsophage : atrésie de l'œsophage",
+      "Maladie de Hirschsprung",
+      "Malformation congénitale des mains et des pieds",
+      "Trouble de la statique vertébrale chez l'enfant",
+      { title: "Pr FIOGBE", group: true },
+      "Occlusion néonatale",
+      "Invagination intestinale aiguë",
+      "Sténose hypertrophique du pylore",
+      "Ostéomyélites aiguës de l'enfant"
+    ]
+  },
+  {
+    id: "imagerie-chirurgicale", title: "IMAGERIE CHIRURGICALE", chapters: [
+      "Imagerie des masses abdomino-pelviennes chez l'enfant"
+    ]
+  },
+  {
+    id: "psychiatrie", title: "PSYCHIATRIE", chapters: [
+      "Le normal et le pathologique",
+      "Généralités sur les névroses",
+      "Généralités sur les psychoses",
+      "Notion de structure",
+      "Défense sociale contre la folie",
+      "Causes des troubles mentaux",
+      "Troubles dépressifs (exposé)",
+      "Troubles bipolaires (exposé)",
+      "Troubles anxieux (exposé)",
+      "Psychoses aiguës (exposé)",
+      "Schizophrénie (exposé)",
+      "Psychoses chroniques non dissociatives (exposé)",
+      "Manifestations neuropsychiatriques de l'infection à VIH (exposé)",
+      "Généralités sur le psychotraumatisme (exposé)",
+      "Psychotropes (exposé)",
+      "Psychothérapies (exposé)"
+    ]
+  },
+  {
+    id: "dermatologie", title: "DERMATOLOGIE", chapters: [
+      "Histologie et physiologie de la peau normale",
+      "Viroses cutanées non tumorales",
+      "Viroses cutanées tumorales",
+      "Lésions élémentaires",
+      "Dermatite atopique",
+      "Eczéma de contact",
+      "Mycoses superficielles",
+      "Infections cutanées à germes banals : dermohypodermites bactériennes",
+      "Uréthrites non gonococciques",
+      "Uréthrites gonococciques (gonococcie)",
+      "Chancre mou",
+      "Infections cutanées à germes banals : pyodermites",
+      "Aspects cutanéo-muqueux de l'infection à VIH",
+      "Parasitoses cutanées",
+      "Ulcère de Buruli",
+      "Acné",
+      "Lichen cutanéo-muqueux",
+      "Psoriasis",
+      "Dermatoses bulleuses auto-immunes sous-épidermiques",
+      "Maladie lupique",
+      "Syphilis",
+      "Tréponématoses endémiques non vénériennes",
+      "Toxidermies",
+      "Lèpre",
+      "Pemphigus",
+      "Notions de thérapeutique locale en dermatologie",
+      "Angiomes et naevi"
+    ]
+  }
+];
+
+const CHAPTERS = [];
+const BY_COURSE = {};
+const COUNTABLE_IDS = new Set();
+
+COURSES.forEach(course => {
+  BY_COURSE[course.id] = [];
+  course.chapters.forEach((raw, index) => {
+    const item = typeof raw === "string" ? { title: raw } : raw;
+    if (item.group) return;
+    const id = course.id + "-" + index;
+    const chapter = { id, title: item.title, excluded: !!item.excluded, courseId: course.id };
+    CHAPTERS.push(chapter);
+    BY_COURSE[course.id].push(chapter);
+    if (!chapter.excluded) COUNTABLE_IDS.add(id);
+  });
+});
+
+let config = null;
+let pinRecord = null;
+let unlocked = false;
+let state = { checked: {}, targets: {} };
+let pending = { checked: {}, targets: {} };
+let lastRevision = 0;
+let syncing = false;
+let syncTimer = null;
+
+/* ---------- Stockage local (IndexedDB avec repli localStorage) ---------- */
+
+function openDB() {
+  return new Promise((resolve, reject) => {
+    if (!window.indexedDB) { reject(new Error("IndexedDB indisponible")); return; }
+    const req = indexedDB.open(DB_NAME, 1);
+    req.onupgradeneeded = () => { if (!req.result.objectStoreNames.contains("kv")) req.result.createObjectStore("kv"); };
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error);
+  });
+}
+
+async function idbGet(key) {
+  try {
+    const db = await openDB();
+    return await new Promise((resolve, reject) => {
+      const tx = db.transaction("kv", "readonly");
+      const r = tx.objectStore("kv").get(key);
+      r.onsuccess = () => resolve(r.result);
+      r.onerror = () => reject(r.error);
+    });
+  } catch (e) {
+    const raw = localStorage.getItem("sr." + key);
+    return raw ? JSON.parse(raw) : null;
+  }
+}
+
+async function idbSet(key, value) {
+  try {
+    const db = await openDB();
+    await new Promise((resolve, reject) => {
+      const tx = db.transaction("kv", "readwrite");
+      tx.objectStore("kv").put(value, key);
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error);
+    });
+  } catch (e) {
+    try { localStorage.setItem("sr." + key, JSON.stringify(value)); } catch (e2) { /* stockage indisponible */ }
+  }
+}
+
+async function persistLocal() {
+  await idbSet(STATE_KEY, { state, pending, lastRevision });
+}
+
+/* ---------- Utilitaires ---------- */
+
+function esc(s) {
+  return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+}
+
+function setStatus(message) {
+  document.getElementById("status").textContent = message;
+}
+
+function setSyncStatus(message, kind) {
+  const el = document.getElementById("sync-line");
+  el.textContent = message;
+  el.className = "sync-line" + (kind ? " " + kind : "");
+}
+
+function normalizeChecked(raw) {
+  const out = {};
+  const list = Array.isArray(raw) ? raw : (raw && typeof raw === "object" ? Object.keys(raw).filter(k => raw[k]) : []);
+  list.forEach(id => { if (COUNTABLE_IDS.has(id)) out[id] = true; });
+  return out;
+}
+
+function normalizeTargets(raw) {
+  const out = {};
+  if (raw && typeof raw === "object") Object.keys(raw).forEach(id => {
+    if (BY_COURSE[id] && /^\d{4}-\d{2}-\d{2}$/.test(raw[id])) out[id] = raw[id];
+  });
+  return out;
+}
+
+function hasPending() {
+  return Object.keys(pending.checked).length > 0 || Object.keys(pending.targets).length > 0;
+}
+
+function downloadFile(content, type, filename) {
+  const blob = new Blob([content], { type: type });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  URL.revokeObjectURL(url);
+}
+
+/* ---------- API Supabase (PostgREST, sans dépendance) ---------- */
+
+async function rpc(name, body) {
+  const base = config.url.replace(/\/+$/, "");
+  const res = await fetch(base + "/rest/v1/rpc/" + name, {
+    method: "POST",
+    headers: {
+      "apikey": config.key,
+      "Authorization": "Bearer " + config.key,
+      "Content-Type": "application/json"
+    },
+    body: JSON.stringify(body)
+  });
+  if (!res.ok) {
+    const detail = (await res.text()).slice(0, 160);
+    throw new Error("HTTP " + res.status + " : " + detail);
+  }
+  return res.json();
+}
+
+function applyRow(row) {
+  state.checked = normalizeChecked(row && row.checked);
+  state.targets = normalizeTargets(row && row.targets);
+  lastRevision = Number(row && row.revision) || 0;
+}
+
+async function pullRow() {
+  return await rpc("get_revision_state", { p_code: config.code }) || { checked: [], targets: {}, revision: 0 };
+}
+
+async function pushOnce() {
+  const remote = await pullRow();
+  const checked = new Set(Object.keys(normalizeChecked(remote.checked)));
+  Object.keys(pending.checked).forEach(id => {
+    if (pending.checked[id]) checked.add(id);
+    else checked.delete(id);
+  });
+  const targets = normalizeTargets(remote.targets);
+  Object.keys(pending.targets).forEach(id => {
+    if (pending.targets[id]) targets[id] = pending.targets[id];
+    else delete targets[id];
+  });
+  const expected = Number(remote.revision) || 0;
+  const saved = await rpc("save_revision_state", {
+    p_code: config.code,
+    p_checked: [...checked].sort(),
+    p_targets: targets,
+    p_expected_revision: expected
+  });
+  if (!saved || Number(saved.revision) !== expected + 1) return false;
+  applyRow(saved);
+  pending = { checked: {}, targets: {} };
+  await persistLocal();
+  syncUI();
+  return true;
+}
+
+async function syncNow(force) {
+  if (!config || syncing) return;
+  syncing = true;
+  setSyncStatus("Synchronisation…");
+  try {
+    if (force || hasPending()) {
+      for (let i = 0; i < 4; i++) {
+        if (await pushOnce()) break;
+      }
+    } else {
+      const row = await pullRow();
+      if (Number(row.revision) === 0) {
+        await pushOnce();
+      } else if (Number(row.revision) > lastRevision) {
+        applyRow(row);
+        await persistLocal();
+        syncUI();
+      } else {
+        lastRevision = Number(row.revision) || 0;
+      }
+    }
+    setSyncStatus("Synchronisé", "ok");
+  } catch (e) {
+    setSyncStatus("Hors ligne — enregistré sur ce téléphone", "off");
+  } finally {
+    syncing = false;
+  }
+}
+
+function scheduleSync() {
+  clearTimeout(syncTimer);
+  syncTimer = setTimeout(() => syncNow(false), 700);
+}
+
+function localChange() {
+  persistLocal();
+  scheduleSync();
+}
+
+/* ---------- Interface ---------- */
+
+function dayDiff(dateStr) {
+  const parts = dateStr.split("-").map(Number);
+  const target = new Date(parts[0], parts[1] - 1, parts[2]);
+  const now = new Date();
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  return Math.round((target - today) / 86400000);
+}
+
+function daysText(dateStr, el) {
+  if (!dateStr) { el.textContent = "Aucune date"; el.className = "days empty"; return; }
+  const diff = dayDiff(dateStr);
+  if (diff > 0) {
+    el.textContent = diff + (diff === 1 ? " jour restant" : " jours restants");
+    el.className = "days";
+  } else if (diff === 0) {
+    el.textContent = "Aujourd'hui";
+    el.className = "days";
+  } else {
+    const n = -diff;
+    el.textContent = "Dépassé de " + n + (n === 1 ? " jour" : " jours");
+    el.className = "days late";
+  }
+}
+
+function render() {
+  let html = "";
+  COURSES.forEach(course => {
+    html += '<section class="course">';
+    html += '<button type="button" class="course-toggle" aria-expanded="false" aria-controls="body-' + course.id + '" data-toggle="' + course.id + '">';
+    html += '<span>' + esc(course.title) + '</span><span class="sign" aria-hidden="true">+</span></button>';
+    html += '<div class="course-meta">';
+    html += '<div class="progress-line"><span data-ratio="' + course.id + '"></span><span data-pct="' + course.id + '"></span></div>';
+    html += '<div class="bar"><div class="bar-fill" data-bar="' + course.id + '"></div></div>';
+    html += '<div class="target-row">';
+    html += '<label for="target-' + course.id + '">Date objectif</label>';
+    html += '<input type="date" id="target-' + course.id + '" data-course="' + course.id + '">';
+    html += '<span class="days" data-days="' + course.id + '"></span>';
+    html += '</div></div>';
+    html += '<div class="course-body" id="body-' + course.id + '" hidden>';
+    html += '<p class="hint">Cochez les chapitres révisés.</p>';
+    BY_COURSE[course.id].forEach(ch => {
+      const cls = "chapter-label" + (ch.excluded ? " excluded" : "");
+      html += '<label class="' + cls + '"' + (ch.excluded ? "" : ' for="ch-' + ch.id + '"') + '>';
+      html += '<input type="checkbox" id="ch-' + ch.id + '" data-chapter="' + ch.id + '"'
+        + (ch.excluded ? " disabled" : "")
+        + ' aria-label="' + (ch.excluded ? "Hors comptage : " : "Révisé : ") + esc(ch.title) + '">';
+      html += '<span class="chapter-title">' + esc(ch.title) + '</span>';
+      if (ch.excluded) html += '<span class="chapter-note">Hors comptage</span>';
+      else html += '<span class="chapter-note empty" data-note="' + ch.id + '"></span>';
+      html += '</label>';
+    });
+    html += '</div></section>';
+  });
+  document.getElementById("courses").innerHTML = html;
+}
+
+function updateProgress() {
+  let totalDone = 0;
+  let totalCounted = 0;
+  COURSES.forEach(course => {
+    let done = 0;
+    let counted = 0;
+    BY_COURSE[course.id].forEach(ch => {
+      if (ch.excluded) return;
+      counted++;
+      if (state.checked[ch.id]) done++;
+    });
+    totalDone += done;
+    totalCounted += counted;
+    const pct = counted ? Math.round(done * 100 / counted) : 0;
+    document.querySelector('[data-ratio="' + course.id + '"]').textContent = done + " / " + counted;
+    document.querySelector('[data-pct="' + course.id + '"]').textContent = pct + " %";
+    document.querySelector('[data-bar="' + course.id + '"]').style.width = pct + "%";
+  });
+  const globalPct = totalCounted ? Math.round(totalDone * 100 / totalCounted) : 0;
+  document.getElementById("global-count").textContent = totalDone + " / " + totalCounted + " chapitres révisés";
+  document.getElementById("global-pct").textContent = globalPct + " %";
+  document.getElementById("global-fill").style.width = globalPct + "%";
+}
+
+function syncUI() {
+  CHAPTERS.forEach(ch => {
+    const box = document.getElementById("ch-" + ch.id);
+    if (!box || ch.excluded) return;
+    const done = !!state.checked[ch.id];
+    box.checked = done;
+    box.closest(".chapter-label").classList.toggle("done", done);
+    const note = document.querySelector('[data-note="' + ch.id + '"]');
+    if (note) {
+      note.textContent = done ? "Révisé" : "";
+      note.classList.toggle("empty", !done);
+    }
+  });
+  COURSES.forEach(course => {
+    document.getElementById("target-" + course.id).value = state.targets[course.id] || "";
+    daysText(state.targets[course.id] || "", document.querySelector('[data-days="' + course.id + '"]'));
+  });
+  updateProgress();
+}
+
+document.getElementById("courses").addEventListener("click", e => {
+  const btn = e.target.closest("[data-toggle]");
+  if (!btn) return;
+  const body = document.getElementById("body-" + btn.dataset.toggle);
+  const open = body.hidden;
+  body.hidden = !open;
+  btn.setAttribute("aria-expanded", String(open));
+  btn.querySelector(".sign").textContent = open ? "−" : "+";
+});
+
+document.getElementById("courses").addEventListener("change", e => {
+  const el = e.target;
+  const chapterId = el.dataset.chapter;
+  if (chapterId) {
+    if (el.checked) { state.checked[chapterId] = true; pending.checked[chapterId] = true; }
+    else { delete state.checked[chapterId]; pending.checked[chapterId] = false; }
+    const label = el.closest(".chapter-label");
+    label.classList.toggle("done", el.checked);
+    const note = document.querySelector('[data-note="' + chapterId + '"]');
+    if (note) {
+      note.textContent = el.checked ? "Révisé" : "";
+      note.classList.toggle("empty", !el.checked);
+    }
+    updateProgress();
+    setStatus("");
+    localChange();
+    return;
+  }
+  const courseId = el.dataset.course;
+  if (courseId) {
+    if (el.value) { state.targets[courseId] = el.value; pending.targets[courseId] = el.value; }
+    else { delete state.targets[courseId]; pending.targets[courseId] = null; }
+    daysText(el.value, document.querySelector('[data-days="' + courseId + '"]'));
+    setStatus("");
+    localChange();
+  }
+});
+
+/* ---------- Configuration ---------- */
+
+function encodeConfig(cfg) {
+  const bytes = new TextEncoder().encode(JSON.stringify(cfg));
+  let bin = "";
+  bytes.forEach(b => { bin += String.fromCharCode(b); });
+  return btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+
+function decodeConfig(str) {
+  const b64 = str.replace(/-/g, "+").replace(/_/g, "/");
+  const bin = atob(b64);
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  return JSON.parse(new TextDecoder().decode(bytes));
+}
+
+function validConfig(cfg) {
+  return cfg && typeof cfg.url === "string" && /^https?:\/\/.+/.test(cfg.url)
+    && typeof cfg.key === "string" && cfg.key.length > 20
+    && typeof cfg.code === "string" && cfg.code.trim().length >= 3;
+}
+
+async function hashPin(salt, pin) {
+  const input = new TextEncoder().encode(salt + ":" + pin);
+  if (window.crypto && crypto.subtle) {
+    const digest = await crypto.subtle.digest("SHA-256", input);
+    return Array.from(new Uint8Array(digest)).map(b => b.toString(16).padStart(2, "0")).join("");
+  }
+  let h = 5381;
+  for (let i = 0; i < input.length; i++) h = ((h * 33) ^ input[i]) >>> 0;
+  return "f" + h.toString(16);
+}
+
+function hasEmbedded() {
+  return !!(EMBEDDED_CONFIG.url && EMBEDDED_CONFIG.key);
+}
+
+function showScreen() {
+  const remoteVisible = !hasEmbedded();
+  document.getElementById("cfg-remote").hidden = !remoteVisible;
+  document.getElementById("cfg-url").required = remoteVisible;
+  document.getElementById("cfg-key").required = remoteVisible;
+  if (!remoteVisible) {
+    document.getElementById("cfg-url").value = EMBEDDED_CONFIG.url;
+    document.getElementById("cfg-key").value = EMBEDDED_CONFIG.key;
+  }
+  const ready = !!config && !!pinRecord;
+  document.getElementById("setup").hidden = ready;
+  document.getElementById("lock").hidden = !ready || unlocked;
+  document.getElementById("app").hidden = !ready || !unlocked;
+  if (config) document.getElementById("cfg-code").value = config.code;
+}
+
+document.getElementById("setup-form").addEventListener("submit", async e => {
+  e.preventDefault();
+  const candidate = {
+    url: EMBEDDED_CONFIG.url || document.getElementById("cfg-url").value.trim(),
+    key: EMBEDDED_CONFIG.key || document.getElementById("cfg-key").value.trim(),
+    code: document.getElementById("cfg-code").value.trim()
+  };
+  const pin = document.getElementById("cfg-pin").value;
+  if (!validConfig(candidate)) {
+    document.getElementById("setup-status").textContent = "Vérifiez l'URL, la clé et le code de groupe (au moins 3 caractères).";
+    return;
+  }
+  if (pin.length < 4) {
+    document.getElementById("setup-status").textContent = "Choisissez un code perso d'au moins 4 caractères.";
+    return;
+  }
+  const salt = String(Date.now()) + "-" + Math.random().toString(36).slice(2);
+  pinRecord = { salt: salt, hash: await hashPin(salt, pin) };
+  config = candidate;
+  await idbSet(CONFIG_KEY, config);
+  await idbSet(PIN_KEY, pinRecord);
+  unlocked = true;
+  try { sessionStorage.setItem(UNLOCK_KEY, "1"); } catch (err) { /* ignorer */ }
+  document.getElementById("setup-status").textContent = "";
+  document.getElementById("cfg-pin").value = "";
+  showScreen();
+  const saved = await idbGet(STATE_KEY);
+  if (saved && saved.state) {
+    state = { checked: normalizeChecked(saved.state.checked), targets: normalizeTargets(saved.state.targets) };
+    pending = { checked: saved.pending && saved.pending.checked ? saved.pending.checked : {},
+                targets: saved.pending && saved.pending.targets ? saved.pending.targets : {} };
+    lastRevision = Number(saved.lastRevision) || 0;
+  } else {
+    state = { checked: {}, targets: {} };
+    pending = { checked: {}, targets: {} };
+    lastRevision = 0;
+  }
+  await persistLocal();
+  syncUI();
+  await syncNow(false);
+});
+
+document.getElementById("lock-form").addEventListener("submit", async e => {
+  e.preventDefault();
+  if (!pinRecord) return;
+  const pin = document.getElementById("lock-pin").value;
+  if (await hashPin(pinRecord.salt, pin) !== pinRecord.hash) {
+    document.getElementById("lock-status").textContent = "Code perso incorrect.";
+    return;
+  }
+  document.getElementById("lock-status").textContent = "";
+  document.getElementById("lock-pin").value = "";
+  unlocked = true;
+  try { sessionStorage.setItem(UNLOCK_KEY, "1"); } catch (err) { /* ignorer */ }
+  showScreen();
+  await syncNow(false);
+});
+
+async function forgetDevice() {
+  config = null;
+  pinRecord = null;
+  unlocked = false;
+  await idbSet(CONFIG_KEY, null);
+  await idbSet(PIN_KEY, null);
+  try { sessionStorage.removeItem(UNLOCK_KEY); } catch (err) { /* ignorer */ }
+  document.getElementById("lock-status").textContent = "";
+  document.getElementById("setup-status").textContent = "";
+  showScreen();
+  setSyncStatus("Configuration requise");
+}
+
+document.getElementById("btn-forget").addEventListener("click", forgetDevice);
+document.getElementById("btn-config").addEventListener("click", forgetDevice);
+
+document.getElementById("btn-link").addEventListener("click", async () => {
+  if (!config) return;
+  const share = hasEmbedded() ? { code: config.code } : config;
+  const url = location.origin + location.pathname + "#cfg=" + encodeConfig(share);
+  try {
+    await navigator.clipboard.writeText(url);
+    setStatus("Lien de configuration copié.");
+  } catch (e) {
+    const ta = document.createElement("textarea");
+    ta.value = url;
+    ta.style.position = "fixed";
+    ta.style.opacity = "0";
+    document.body.appendChild(ta);
+    ta.select();
+    let ok = false;
+    try { ok = document.execCommand("copy"); } catch (e2) { /* ignore */ }
+    ta.remove();
+    setStatus(ok ? "Lien de configuration copié." : "Impossible de copier : utilisez la barre d'adresse.");
+  }
+});
+
+/* ---------- Export / Import / Réinitialisation ---------- */
+
+document.getElementById("btn-sync").addEventListener("click", () => syncNow(true));
+
+document.getElementById("btn-export").addEventListener("click", () => {
+  const payload = {
+    app: "suivi-revisions",
+    version: 1,
+    exportedAt: new Date().toISOString(),
+    checked: Object.keys(state.checked).sort(),
+    targets: state.targets
+  };
+  downloadFile(JSON.stringify(payload, null, 2), "application/json",
+    "suivi-revisions-" + new Date().toISOString().slice(0, 10) + ".json");
+  setStatus("Export JSON terminé.");
+});
+
+document.getElementById("btn-import").addEventListener("click", () => {
+  document.getElementById("file-import").click();
+});
+
+document.getElementById("file-import").addEventListener("change", e => {
+  const file = e.target.files[0];
+  e.target.value = "";
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    let data;
+    try { data = JSON.parse(String(reader.result)); }
+    catch (err) { setStatus("Fichier invalide : JSON illisible."); return; }
+    if (!data || typeof data !== "object" || (!data.checked && !data.targets)) {
+      setStatus("Fichier invalide : aucune donnée de révision.");
+      return;
+    }
+    const nextChecked = normalizeChecked(data.checked);
+    const nextTargets = normalizeTargets(data.targets);
+    CHAPTERS.forEach(ch => {
+      if (ch.excluded) return;
+      const want = !!nextChecked[ch.id];
+      if (want !== !!state.checked[ch.id]) pending.checked[ch.id] = want;
+    });
+    COURSES.forEach(course => {
+      const want = nextTargets[course.id] || null;
+      if (want !== (state.targets[course.id] || null)) pending.targets[course.id] = want;
+    });
+    state.checked = nextChecked;
+    state.targets = nextTargets;
+    syncUI();
+    localChange();
+    setStatus("Import effectué, synchronisation en cours.");
+  };
+  reader.onerror = () => setStatus("Lecture du fichier impossible.");
+  reader.readAsText(file);
+});
+
+document.getElementById("btn-reset").addEventListener("click", () => {
+  document.getElementById("confirm-box").hidden = false;
+  setStatus("");
+});
+
+document.getElementById("btn-cancel").addEventListener("click", () => {
+  document.getElementById("confirm-box").hidden = true;
+});
+
+document.getElementById("btn-confirm").addEventListener("click", () => {
+  CHAPTERS.forEach(ch => {
+    if (!ch.excluded && state.checked[ch.id]) pending.checked[ch.id] = false;
+  });
+  COURSES.forEach(course => {
+    if (state.targets[course.id]) pending.targets[course.id] = null;
+  });
+  state = { checked: {}, targets: {} };
+  syncUI();
+  localChange();
+  syncNow(true);
+  document.getElementById("confirm-box").hidden = true;
+  setStatus("Réinitialisation en cours.");
+});
+
+/* ---------- Démarrage ---------- */
+
+async function init() {
+  document.getElementById("version").textContent = "Version " + APP_VERSION;
+  render();
+  updateProgress();
+
+  let fromLink = null;
+  const match = location.hash.match(/cfg=([A-Za-z0-9_-]+)/);
+  if (match) {
+    try { fromLink = decodeConfig(match[1]); } catch (e) { /* ignorer */ }
+  }
+  if (validConfig(fromLink)) {
+    config = fromLink;
+    await idbSet(CONFIG_KEY, config);
+    history.replaceState(null, "", location.pathname + location.search);
+  } else if (fromLink && typeof fromLink.code === "string" && hasEmbedded()) {
+    config = { url: EMBEDDED_CONFIG.url, key: EMBEDDED_CONFIG.key, code: fromLink.code.trim() };
+    await idbSet(CONFIG_KEY, config);
+    history.replaceState(null, "", location.pathname + location.search);
+  } else {
+    config = await idbGet(CONFIG_KEY);
+    if (!validConfig(config)) {
+      config = hasEmbedded() ? { url: EMBEDDED_CONFIG.url, key: EMBEDDED_CONFIG.key, code: "" } : null;
+    }
+  }
+  pinRecord = await idbGet(PIN_KEY);
+  if (!pinRecord || typeof pinRecord.hash !== "string") pinRecord = null;
+  let sessionUnlocked = false;
+  try { sessionUnlocked = sessionStorage.getItem(UNLOCK_KEY) === "1"; } catch (err) { /* ignorer */ }
+  unlocked = !!config && !!pinRecord && sessionUnlocked;
+
+  const saved = await idbGet(STATE_KEY);
+  if (saved && saved.state) {
+    state = { checked: normalizeChecked(saved.state.checked), targets: normalizeTargets(saved.state.targets) };
+    pending = { checked: saved.pending && saved.pending.checked ? saved.pending.checked : {},
+                targets: saved.pending && saved.pending.targets ? saved.pending.targets : {} };
+    lastRevision = Number(saved.lastRevision) || 0;
+  }
+  showScreen();
+  syncUI();
+  if (config) await syncNow(false);
+  else setSyncStatus("Configuration requise");
+  setInterval(() => { if (!document.hidden && config) syncNow(false); }, 10000);
+}
+
+document.addEventListener("visibilitychange", () => {
+  if (!document.hidden) {
+    updateProgress();
+    COURSES.forEach(course => daysText(state.targets[course.id] || "", document.querySelector('[data-days="' + course.id + '"]')));
+    if (config) syncNow(false);
+  }
+});
+window.addEventListener("online", () => { if (config) syncNow(false); });
+
+init();
+</script>
+</body>
+</html>
