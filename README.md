@@ -3,6 +3,8 @@
 Application mobile, mono-page, sans dépendance externe, connectée à une base PostgreSQL Supabase.
 Les cochages et les dates objectif sont partagés en temps réel entre toutes les personnes qui utilisent le même **code de groupe**, et restent enregistrés sur chaque téléphone même hors connexion.
 
+Thème **Nouvel an 2027** (bleu nuit, or, bleu électrique et violet), avec feux d'artifice animés en CSS (un tir de fond périodique et un éclat à chaque case cochée). Les animations utilisent uniquement `transform` et `opacity` et sont automatiquement désactivées si le téléphone demande « Réduire les animations » (`prefers-reduced-motion`).
+
 ## Fichiers livrés
 
 | Fichier | Rôle |
