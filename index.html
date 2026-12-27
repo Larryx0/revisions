@@ -246,7 +246,7 @@
 </header>
 
 <section class="setup" id="setup" hidden>
-  <h2>Connexion au suivi</h2>
+  <h2>Votre suivi personnel</h2>
   <form id="setup-form">
     <div id="cfg-remote">
       <label for="cfg-url">URL du projet Supabase</label>
@@ -254,24 +254,22 @@
       <label for="cfg-key">Clé publique (anon)</label>
       <input type="text" id="cfg-key" autocomplete="off" placeholder="eyJ… ou sb_publishable_…">
     </div>
-    <label for="cfg-code">Code de groupe (commun)</label>
-    <input type="text" id="cfg-code" required autocomplete="off" placeholder="revisions-2026-…">
-    <label for="cfg-pin">Code perso (propre à ce téléphone)</label>
+    <label for="cfg-pin">Choisissez votre code personnel</label>
     <input type="password" id="cfg-pin" required autocomplete="new-password" inputmode="text" placeholder="Au moins 4 caractères">
-    <button type="submit" class="primary btn">Se connecter</button>
+    <button type="submit" class="primary btn">Commencer</button>
   </form>
-  <p class="note" id="setup-note">Le code de groupe doit être identique sur les téléphones qui partagent le suivi. Le code perso sert à verrouiller ce téléphone ; il n'est pas partagé.</p>
+  <p class="note" id="setup-note">Chaque personne a son propre suivi : choisissez un code personnel. Il verrouille l'appli et retrouve votre progression sur un autre téléphone si vous saisissez le même code. Ne le partagez pas.</p>
   <p class="status" id="setup-status" role="status" aria-live="polite"></p>
 </section>
 
 <section class="setup" id="lock" hidden>
-  <h2>Code perso</h2>
+  <h2>Votre suivi personnel</h2>
   <form id="lock-form">
-    <label for="lock-pin">Entrez votre code perso</label>
+    <label for="lock-pin">Entrez votre code personnel</label>
     <input type="password" id="lock-pin" required autocomplete="current-password">
     <button type="submit" class="primary btn">Déverrouiller</button>
   </form>
-  <button type="button" id="btn-forget" class="btn" style="margin-top:10px;font-weight:400;">Changer de groupe ou de téléphone</button>
+  <button type="button" id="btn-forget" class="btn" style="margin-top:10px;font-weight:400;">Changer de code personnel</button>
   <p class="status" id="lock-status" role="status" aria-live="polite"></p>
 </section>
 
@@ -279,14 +277,13 @@
   <section class="actions" aria-label="Gestion des données">
     <button type="button" class="primary" id="btn-sync">Synchroniser maintenant</button>
     <p class="sync-line" id="sync-line">En attente…</p>
-    <button type="button" id="btn-link">Copier le lien de configuration</button>
     <button type="button" id="btn-export">Exporter (JSON)</button>
     <button type="button" id="btn-import">Importer (JSON)</button>
     <input type="file" id="file-import" accept=".json,application/json" hidden>
-    <button type="button" id="btn-config">Modifier la configuration</button>
+    <button type="button" id="btn-config">Changer de code personnel</button>
     <button type="button" class="reset" id="btn-reset">Tout réinitialiser</button>
     <div class="confirm-box" id="confirm-box" hidden>
-      <p>Effacer toutes les cases cochées et toutes les dates objectif pour tous les appareils du groupe ?</p>
+      <p>Effacer toutes vos cases cochées et toutes vos dates objectif ?</p>
       <div class="confirm-actions">
         <button type="button" id="btn-cancel">Annuler</button>
         <button type="button" class="confirm-yes" id="btn-confirm">Confirmer</button>
@@ -307,15 +304,15 @@
 <script>
 "use strict";
 
-const APP_VERSION = "1.2";
+const APP_VERSION = "1.3";
 const DB_NAME = "suiviRevisionsDB";
 const CONFIG_KEY = "config";
 const PIN_KEY = "pin";
 const STATE_KEY = "state";
 const UNLOCK_KEY = "sr.unlocked";
 
-// Renseignez une fois l'URL et la clé publique de votre projet Supabase :
-// l'écran de connexion ne demandera alors plus que le code de groupe et le code perso.
+// URL et clé publique du projet Supabase intégrées :
+// l'écran ne demande plus qu'un code personnel, propre à chaque utilisateur.
 const EMBEDDED_CONFIG = {
   url: "https://xoprwqszfpbukqdseccu.supabase.co",
   key: "sb_publishable_ZbXQNhIgCbeZ54_2MGHgFg_OcQK9Op6"
@@ -623,7 +620,7 @@ function applyRow(row) {
 }
 
 async function pullRow() {
-  return await rpc("get_revision_state", { p_code: config.code }) || { checked: [], targets: {}, revision: 0 };
+  return await rpc("get_revision_state", { p_code: config.slot }) || { checked: [], targets: {}, revision: 0 };
 }
 
 async function pushOnce() {
@@ -640,7 +637,7 @@ async function pushOnce() {
   });
   const expected = Number(remote.revision) || 0;
   const saved = await rpc("save_revision_state", {
-    p_code: config.code,
+    p_code: config.slot,
     p_checked: [...checked].sort(),
     p_targets: targets,
     p_expected_revision: expected
@@ -654,7 +651,7 @@ async function pushOnce() {
 }
 
 async function syncNow(force) {
-  if (!config || syncing) return;
+  if (!config || !config.slot || syncing) return;
   syncing = true;
   setSyncStatus("Synchronisation…");
   try {
@@ -876,27 +873,11 @@ document.getElementById("courses").addEventListener("change", e => {
   }
 });
 
-/* ---------- Configuration ---------- */
-
-function encodeConfig(cfg) {
-  const bytes = new TextEncoder().encode(JSON.stringify(cfg));
-  let bin = "";
-  bytes.forEach(b => { bin += String.fromCharCode(b); });
-  return btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
-}
-
-function decodeConfig(str) {
-  const b64 = str.replace(/-/g, "+").replace(/_/g, "/");
-  const bin = atob(b64);
-  const bytes = new Uint8Array(bin.length);
-  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-  return JSON.parse(new TextDecoder().decode(bytes));
-}
+/* ---------- Configuration personnelle ---------- */
 
 function validConfig(cfg) {
   return cfg && typeof cfg.url === "string" && /^https?:\/\/.+/.test(cfg.url)
-    && typeof cfg.key === "string" && cfg.key.length > 20
-    && typeof cfg.code === "string" && cfg.code.trim().length >= 3;
+    && typeof cfg.key === "string" && cfg.key.length > 20;
 }
 
 async function hashPin(salt, pin) {
@@ -908,6 +889,11 @@ async function hashPin(salt, pin) {
   let h = 5381;
   for (let i = 0; i < input.length; i++) h = ((h * 33) ^ input[i]) >>> 0;
   return "f" + h.toString(16);
+}
+
+// Clé privée de la ligne en base : dérivée du code personnel, jamais envoyée en clair.
+async function deriveSlot(pin) {
+  return "p-" + await hashPin("suivi-revisions-personnel-v1", pin);
 }
 
 function hasEmbedded() {
@@ -923,51 +909,42 @@ function showScreen() {
     document.getElementById("cfg-url").value = EMBEDDED_CONFIG.url;
     document.getElementById("cfg-key").value = EMBEDDED_CONFIG.key;
   }
-  const ready = !!config && !!pinRecord;
+  const ready = !!config && !!config.slot && !!pinRecord;
   document.getElementById("setup").hidden = ready;
   document.getElementById("lock").hidden = !ready || unlocked;
   document.getElementById("app").hidden = !ready || !unlocked;
-  if (config) document.getElementById("cfg-code").value = config.code;
 }
 
 document.getElementById("setup-form").addEventListener("submit", async e => {
   e.preventDefault();
   const candidate = {
     url: EMBEDDED_CONFIG.url || document.getElementById("cfg-url").value.trim(),
-    key: EMBEDDED_CONFIG.key || document.getElementById("cfg-key").value.trim(),
-    code: document.getElementById("cfg-code").value.trim()
+    key: EMBEDDED_CONFIG.key || document.getElementById("cfg-key").value.trim()
   };
   const pin = document.getElementById("cfg-pin").value;
   if (!validConfig(candidate)) {
-    document.getElementById("setup-status").textContent = "Vérifiez l'URL, la clé et le code de groupe (au moins 3 caractères).";
+    document.getElementById("setup-status").textContent = "Vérifiez l'URL et la clé du projet.";
     return;
   }
   if (pin.length < 4) {
-    document.getElementById("setup-status").textContent = "Choisissez un code perso d'au moins 4 caractères.";
+    document.getElementById("setup-status").textContent = "Choisissez un code personnel d'au moins 4 caractères.";
     return;
   }
   const salt = String(Date.now()) + "-" + Math.random().toString(36).slice(2);
-  pinRecord = { salt: salt, hash: await hashPin(salt, pin) };
-  config = candidate;
+  const slot = await deriveSlot(pin);
+  pinRecord = { salt: salt, hash: await hashPin(salt, pin), slot: slot };
+  config = { url: candidate.url, key: candidate.key, slot: slot };
   await idbSet(CONFIG_KEY, config);
   await idbSet(PIN_KEY, pinRecord);
   unlocked = true;
   try { sessionStorage.setItem(UNLOCK_KEY, "1"); } catch (err) { /* ignorer */ }
   document.getElementById("setup-status").textContent = "";
   document.getElementById("cfg-pin").value = "";
-  showScreen();
-  const saved = await idbGet(STATE_KEY);
-  if (saved && saved.state) {
-    state = { checked: normalizeChecked(saved.state.checked), targets: normalizeTargets(saved.state.targets) };
-    pending = { checked: saved.pending && saved.pending.checked ? saved.pending.checked : {},
-                targets: saved.pending && saved.pending.targets ? saved.pending.targets : {} };
-    lastRevision = Number(saved.lastRevision) || 0;
-  } else {
-    state = { checked: {}, targets: {} };
-    pending = { checked: {}, targets: {} };
-    lastRevision = 0;
-  }
+  state = { checked: {}, targets: {} };
+  pending = { checked: {}, targets: {} };
+  lastRevision = 0;
   await persistLocal();
+  showScreen();
   syncUI();
   await syncNow(false);
 });
@@ -977,7 +954,7 @@ document.getElementById("lock-form").addEventListener("submit", async e => {
   if (!pinRecord) return;
   const pin = document.getElementById("lock-pin").value;
   if (await hashPin(pinRecord.salt, pin) !== pinRecord.hash) {
-    document.getElementById("lock-status").textContent = "Code perso incorrect.";
+    document.getElementById("lock-status").textContent = "Code personnel incorrect.";
     return;
   }
   document.getElementById("lock-status").textContent = "";
@@ -992,38 +969,22 @@ async function forgetDevice() {
   config = null;
   pinRecord = null;
   unlocked = false;
+  state = { checked: {}, targets: {} };
+  pending = { checked: {}, targets: {} };
+  lastRevision = 0;
   await idbSet(CONFIG_KEY, null);
   await idbSet(PIN_KEY, null);
+  await idbSet(STATE_KEY, { state, pending, lastRevision });
   try { sessionStorage.removeItem(UNLOCK_KEY); } catch (err) { /* ignorer */ }
   document.getElementById("lock-status").textContent = "";
   document.getElementById("setup-status").textContent = "";
   showScreen();
+  syncUI();
   setSyncStatus("Configuration requise");
 }
 
 document.getElementById("btn-forget").addEventListener("click", forgetDevice);
 document.getElementById("btn-config").addEventListener("click", forgetDevice);
-
-document.getElementById("btn-link").addEventListener("click", async () => {
-  if (!config) return;
-  const share = hasEmbedded() ? { code: config.code } : config;
-  const url = location.origin + location.pathname + "#cfg=" + encodeConfig(share);
-  try {
-    await navigator.clipboard.writeText(url);
-    setStatus("Lien de configuration copié.");
-  } catch (e) {
-    const ta = document.createElement("textarea");
-    ta.value = url;
-    ta.style.position = "fixed";
-    ta.style.opacity = "0";
-    document.body.appendChild(ta);
-    ta.select();
-    let ok = false;
-    try { ok = document.execCommand("copy"); } catch (e2) { /* ignore */ }
-    ta.remove();
-    setStatus(ok ? "Lien de configuration copié." : "Impossible de copier : utilisez la barre d'adresse.");
-  }
-});
 
 /* ---------- Export / Import / Réinitialisation ---------- */
 
@@ -1112,27 +1073,18 @@ async function init() {
   render();
   updateProgress();
 
-  let fromLink = null;
-  const match = location.hash.match(/cfg=([A-Za-z0-9_-]+)/);
-  if (match) {
-    try { fromLink = decodeConfig(match[1]); } catch (e) { /* ignorer */ }
-  }
-  if (validConfig(fromLink)) {
-    config = fromLink;
-    await idbSet(CONFIG_KEY, config);
-    history.replaceState(null, "", location.pathname + location.search);
-  } else if (fromLink && typeof fromLink.code === "string" && hasEmbedded()) {
-    config = { url: EMBEDDED_CONFIG.url, key: EMBEDDED_CONFIG.key, code: fromLink.code.trim() };
-    await idbSet(CONFIG_KEY, config);
-    history.replaceState(null, "", location.pathname + location.search);
-  } else {
-    config = await idbGet(CONFIG_KEY);
-    if (!validConfig(config)) {
-      config = hasEmbedded() ? { url: EMBEDDED_CONFIG.url, key: EMBEDDED_CONFIG.key, code: "" } : null;
-    }
-  }
+  config = await idbGet(CONFIG_KEY);
+  if (!validConfig(config)) config = null;
   pinRecord = await idbGet(PIN_KEY);
   if (!pinRecord || typeof pinRecord.hash !== "string") pinRecord = null;
+  if (config && !config.slot && pinRecord) {
+    config.slot = pinRecord.slot || ("p-" + pinRecord.hash);
+    await idbSet(CONFIG_KEY, config);
+  }
+  if (!config || !config.slot || !pinRecord || !pinRecord.slot) {
+    config = null;
+    pinRecord = null;
+  }
   let sessionUnlocked = false;
   try { sessionUnlocked = sessionStorage.getItem(UNLOCK_KEY) === "1"; } catch (err) { /* ignorer */ }
   unlocked = !!config && !!pinRecord && sessionUnlocked;
@@ -1147,7 +1099,7 @@ async function init() {
   showScreen();
   syncUI();
   if (config) await syncNow(false);
-  else setSyncStatus("Configuration requise");
+  else setSyncStatus("Code personnel requis");
   setInterval(() => { if (!document.hidden && config) syncNow(false); }, 10000);
 }
 
